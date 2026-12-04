@@ -133,6 +133,27 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 </section>
 <footer class="band">Poster images and movie data from <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
 
+<style>
+#sheet{position:fixed;inset:0;z-index:50;background:rgba(8,6,4,.72);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+#sheet[hidden]{display:none}
+.scard{position:relative;width:100%;max-width:720px;max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);box-shadow:0 -10px 40px rgba(0,0,0,.6);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@media(min-width:700px){#sheet{align-items:center}}
+.sx{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:28px;cursor:pointer}
+.sg{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:20px}
+.sg img{width:100%;border-radius:6px;display:block}
+.sg h3{font:400 24px/1.15 Bungee,Impact,sans-serif;color:var(--gold);margin:0 40px 6px 0}
+.tag{font-style:italic;color:var(--mute);margin:0 0 12px}
+.sg dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0 0 14px;font-size:15px}
+.sg dt{color:var(--mute)}.sg dd{margin:0}
+.mute{color:var(--mute)}
+.pb{color:var(--hot);margin:0 0 10px;font-weight:600}
+.imdb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:9px;background:#f5c518;color:#111;font-weight:600;text-decoration:none}
+.sload{color:var(--mute);margin:20px 0}
+@media(max-width:520px){.sg{grid-template-columns:110px minmax(0,1fr);gap:14px}.sg h3{font-size:19px}.sg dl{grid-template-columns:1fr;gap:2px}.sg dt{margin-top:6px}}
+</style>
+<div id="sheet" hidden><div class="scard" role="dialog" aria-modal="true" aria-label="Movie details"><button class="sx" type="button" aria-label="Close">×</button><div id="sheetBody"></div></div></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
@@ -170,14 +191,14 @@ function draw(all) {
       const yr = String(p.release_date).slice(0, 4);
       const tip = `${p.title} (${yr})` + (p.friend_name ? ` · first picked by ${p.friend_name}${p.votes > 1 ? `, ${p.votes} picks total` : ""}` : "");
       const cls = "t" + (p.friend_name ? " friend" : "") + (me && p.friend_name && p.friend_name.toLowerCase() === me.toLowerCase() ? " mine" : "");
-      h += `<div class="${cls}" title="${esc(tip)}" style="left:${left}%;top:${top}%">` +
+      h += `<div class="${cls}" title="${esc(tip)}" data-id="${p.tmdb_id || ""}" data-by="${esc(p.friend_name || "")}" data-v="${p.votes}" style="left:${left}%;top:${top}%">` +
         (p.poster_path ? `<img src="${IMG}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr})" loading="lazy">` : `<span class="nm">${esc(p.title)}<br>${yr}</span>`) +
         (p.votes > 1 ? `<span class="vt" title="${p.votes} picks">${p.votes}</span>` : "") + `</div>`;
     }
   }
   $("tiles").innerHTML = h;
   $("over").style.display = over.length ? "" : "none";
-  $("overGrid").innerHTML = over.map(p => { const yr = String(p.release_date).slice(0, 4); return `<div class="ot" title="${esc(p.title)} (${yr}) · picked by ${esc(p.friend_name)}${p.votes > 1 ? `, ${p.votes} picks` : ""}">` + (p.poster_path ? `<img src="${IMG}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr})" loading="lazy">` : `<span class="nm">${esc(p.title)}<br>${yr}</span>`) + (p.votes > 1 ? `<span class="vt">${p.votes}</span>` : "") + `</div>`; }).join("");
+  $("overGrid").innerHTML = over.map(p => { const yr = String(p.release_date).slice(0, 4); return `<div class="ot" title="${esc(p.title)} (${yr}) · picked by ${esc(p.friend_name)}${p.votes > 1 ? `, ${p.votes} picks` : ""}" data-id="${p.tmdb_id || ""}" data-by="${esc(p.friend_name || "")}" data-v="${p.votes}">` + (p.poster_path ? `<img src="${IMG}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr})" loading="lazy">` : `<span class="nm">${esc(p.title)}<br>${yr}</span>`) + (p.votes > 1 ? `<span class="vt">${p.votes}</span>` : "") + `</div>`; }).join("");
   const friends = all.filter(r => r.friend_name);
   const open = 33 - rows.length;
   $("status").textContent = `${all.length} movies picked by ${new Set(all.map(r => r.friend_name)).size} people so far. Tap a poster for details.`;
@@ -222,8 +243,38 @@ $("slots").innerHTML = [0,1,2].map(n => `
     }, 300);
   });
 });
-$("tiles").addEventListener("click", e => { const t = e.target.closest(".t"); if (t && t.title) $("status").textContent = t.title; });
-$("overGrid").addEventListener("click", e => { const t = e.target.closest(".ot"); if (t) $("status").textContent = t.title; });
+$("tiles").addEventListener("click", e => { const t = e.target.closest(".t"); if (t && t.dataset.id) openCard(t); });
+$("overGrid").addEventListener("click", e => { const t = e.target.closest(".ot"); if (t && t.dataset.id) openCard(t); });
+const cache = new Map();
+const money = n => n >= 1e9 ? "$" + (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? "$" + Math.round(n / 1e6) + "M" : "$" + n.toLocaleString();
+const fmtDate = s => { if (!s) return ""; const [y, m, dd] = s.split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); };
+const runtime = m => m ? Math.floor(m / 60) + "h " + (m % 60) + "m" : "";
+function closeCard() { $("sheet").hidden = true; document.body.style.overflow = ""; }
+$("sheet").addEventListener("click", e => { if (e.target.id === "sheet" || e.target.closest(".sx")) closeCard(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeCard(); });
+async function openCard(t) {
+  const id = t.dataset.id, by = t.dataset.by, v = +t.dataset.v || 1;
+  $("sheet").hidden = false; document.body.style.overflow = "hidden";
+  const box = $("sheetBody");
+  box.innerHTML = '<p class="sload">Loading…</p>';
+  let d = cache.get(id);
+  if (!d) {
+    const r = await sb.functions.invoke("tmdb", { body: { action: "details", q: id } });
+    if (r.error || !r.data || r.data.error) { box.innerHTML = '<p class="sload">Couldn\'t load details. Try again in a moment.</p>'; return; }
+    d = r.data; cache.set(id, d);
+  }
+  const row = (k, val) => val ? "<dt>" + k + "</dt><dd>" + val + "</dd>" : "";
+  const box2 = d.revenue ? money(d.revenue) + (d.budget ? ' <span class="mute">on a ' + money(d.budget) + " budget</span>" : "") : "";
+  const rating = d.votes ? "★ " + Number(d.rating).toFixed(1) + ' <span class="mute">(' + d.votes.toLocaleString() + " votes on TMDB)</span>" : "";
+  box.innerHTML = '<div class="sg">' + (d.poster_path ? '<img src="https://image.tmdb.org/t/p/w342' + esc(d.poster_path) + '" alt="' + esc(d.title) + ' poster">' : "") + "<div>" +
+    "<h3>" + esc(d.title) + ' <span class="mute">' + esc((d.release_date || "").slice(0, 4)) + "</span></h3>" +
+    (d.tagline ? '<p class="tag">' + esc(d.tagline) + "</p>" : "") +
+    "<dl>" + row("Directed by", esc((d.directors || []).join(", "))) + row("Starring", esc((d.cast || []).join(", "))) + row("Released", esc(fmtDate(d.release_date))) + row("Runtime", runtime(d.runtime)) + row("Genre", esc((d.genres || []).join(", "))) + row("Rating", rating) + row("Box office", box2) + "</dl>" +
+    '<p class="pb">Picked by ' + esc(by) + (v > 1 ? " · " + v + " picks" : "") + "</p>" +
+    (d.imdb_id ? '<a class="imdb" href="https://www.imdb.com/title/' + esc(d.imdb_id) + '/" target="_blank" rel="noopener">Open on IMDb</a>' : "") +
+    "</div></div>";
+}
+
 function showDone(text) { $("pick").style.display = "none"; $("done").style.display = ""; $("doneTxt").textContent = text || `Thanks, ${me}! Your picks are in.`; }
 $("again").addEventListener("click", () => { $("done").style.display = "none"; $("pick").style.display = ""; $("msg").textContent = ""; $("who").value = ""; $("who").focus(); });
 document.addEventListener("click", e => { if (!e.target.closest(".slot")) document.querySelectorAll(".res").forEach(r => r.style.display = "none"); });
