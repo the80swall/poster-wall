@@ -22,7 +22,7 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 
 <header class="band" style="padding-bottom:12px">
   <h1>The 80s poster wall</h1>
-  <p class="lede">Nate is hanging 33 movie posters under his theater stairs, in release-date order. Pick your top 3 movies from 1980 to 1989 and they go up on the wall, bumping one of his picks from the same era.</p>
+  <p class="lede">Help Nate build an 80s movie poster wall for under his theater stairs. There are 33 spots, filled in release-date order. Add your top 3 from 1980 to 1989. If your movie is already up, your pick counts as a vote.</p>
 </header>
 
 <style>
@@ -36,6 +36,8 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 .t .nm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;font:600 13px/1.15 Inter,sans-serif;color:#efe6d8}
 .t .by{position:absolute;left:0;right:0;bottom:0;background:var(--hot);color:#fff;font:600 13px/1.25 Inter,sans-serif;text-align:center;padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t{cursor:pointer}.t .by{display:none}
+.t.empty{background:transparent;box-shadow:none;border:2px dashed rgba(243,236,225,.3);cursor:default}
+.t .vt{position:absolute;top:4px;right:4px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--gold);color:#2a1a08;font:600 13px/22px Inter,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .t.mine{outline:3px solid var(--gold);outline-offset:2px;transform:scale(1.06);z-index:4}
 #base{height:22px;background:#3a2618;border-top:2px solid var(--wood)}
 #door{position:absolute;right:-14px;top:0;bottom:-22px;width:14px;background:var(--wood)}
@@ -51,7 +53,7 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
       <div id="door"></div>
     </div>
     <div id="base"></div>
-    <div class="cap"><span>1980</span><span>Release order runs left to right, then up each column. Tap a poster for details.</span><span>1991</span></div>
+    <div class="cap"><span>1980</span><span>Release order runs left to right, then up each column. Tap a poster for details.</span><span>1989</span></div>
   </div>
 </div>
 <p id="status">Loading the wall…</p>
@@ -121,29 +123,28 @@ function draw(rows) {
   let i = 0, h = "";
   for (let c = 9; c >= 0; c--) {
     for (let r = 0; r < SIZES[c]; r++) {
-      const p = rows[i++]; if (!p) continue;
+      const p = rows[i++];
       const xr = .5 + c * 8.5, yb = .5 + r * 12.5;
       const left = 100 - (xr + 7.955), top = (86.5 - (yb + 12)) / 86.5 * 100;
+      if (!p) { h += `<div class="t empty" style="left:${left}%;top:${top}%"></div>`; continue; }
       const yr = String(p.release_date).slice(0, 4);
-      const tip = `${p.title} (${yr})` + (p.friend_name ? ` · picked by ${p.friend_name}, replacing ${p.replaced}` : "");
+      const tip = `${p.title} (${yr})` + (p.friend_name ? ` · first picked by ${p.friend_name}${p.votes > 1 ? `, ${p.votes} picks total` : ""}` : "");
       const cls = "t" + (p.friend_name ? " friend" : "") + (me && p.friend_name && p.friend_name.toLowerCase() === me.toLowerCase() ? " mine" : "");
       h += `<div class="${cls}" title="${esc(tip)}" style="left:${left}%;top:${top}%">` +
         (p.poster_path ? `<img src="${IMG}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr})" loading="lazy">` : `<span class="nm">${esc(p.title)}<br>${yr}</span>`) +
-        (p.friend_name ? `<span class="by">${esc(p.friend_name)}</span>` : "") + `</div>`;
+        (p.votes > 1 ? `<span class="vt" title="${p.votes} picks">${p.votes}</span>` : "") + `</div>`;
     }
   }
   $("tiles").innerHTML = h;
   const friends = rows.filter(r => r.friend_name);
-  const open = rows.length - friends.length;
-  $("status").textContent = friends.length
-    ? `${friends.length} friend pick${friends.length > 1 ? "s" : ""} on the wall · ${open} of Nate's spots left`
-    : "All 33 are Nate's picks so far. Scroll the wall sideways on a phone.";
+  const open = 33 - rows.length;
+  $("status").textContent = `${rows.length} of 33 spots filled. Tap a poster for details.`;
   const by = {};
   friends.forEach(f => (by[f.friend_name] ||= []).push(f));
   $("friends").innerHTML = Object.keys(by).length ? Object.entries(by).map(([n, ps]) =>
-    `<div><b>${esc(n)}</b><br>${ps.map(p => `${esc(p.title)} (${String(p.release_date).slice(0,4)}), bumped ${esc(p.replaced)}`).join("<br>")}</div>`).join("")
+    `<div><b>${esc(n)}</b><br>${ps.map(p => `${esc(p.title)} (${String(p.release_date).slice(0,4)})${p.votes > 1 ? ` · ${p.votes} picks` : ""}`).join("<br>")}</div>`).join("")
     : "<p>No friend picks yet. Be the first.</p>";
-  if (open < 1) { $("go").disabled = true; $("msg").className = ""; $("msg").textContent = "The wall is full. Thanks to everyone who picked!"; }
+  if (open < 1 && !$("msg").textContent) { $("msg").className = ""; $("msg").textContent = "All 33 spots are filled. Picks of movies already on the wall still count as votes."; }
 }
 
 const picks = [null, null, null];
@@ -179,7 +180,7 @@ $("slots").innerHTML = [0,1,2].map(n => `
     }, 300);
   });
 });
-$("tiles").addEventListener("click", e => { const t = e.target.closest(".t"); if (t) $("status").textContent = t.title; });
+$("tiles").addEventListener("click", e => { const t = e.target.closest(".t"); if (t && t.title) $("status").textContent = t.title; });
 document.addEventListener("click", e => { if (!e.target.closest(".slot")) document.querySelectorAll(".res").forEach(r => r.style.display = "none"); });
 
 $("pick").addEventListener("submit", async e => {
@@ -195,7 +196,7 @@ $("pick").addEventListener("submit", async e => {
   if (error) { msg.className = "err"; msg.textContent = error.message; return; }
   me = name; try { localStorage.setItem("wall-me", name); } catch (e) {}
   msg.className = "ok";
-  msg.textContent = "You're on the wall! " + data.map(d => `${d.title} replaced ${d.replaced}.`).join(" ");
+  msg.textContent = "You're on the wall! " + data.map(d => d.status === "vote" ? `${d.title} was already up, so you added a vote (${d.votes} picks).` : `${d.title} is on the wall.`).join(" ");
   picks.fill(null); document.querySelectorAll(".chosen").forEach(c => c.style.display = "none"); document.querySelectorAll(".slot input").forEach(i => i.style.display = "");
   await load();
   $("wrap").scrollIntoView({ behavior: "smooth", block: "start" });
