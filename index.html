@@ -22,7 +22,7 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 
 <header class="band" style="padding-bottom:12px">
   <h1>The 80s poster wall</h1>
-  <p class="lede">Nate is hanging 33 movie posters under his theater stairs, in release-date order. Pick your top 3 and they go up on the wall, bumping one of his picks from the same era.</p>
+  <p class="lede">Nate is hanging 33 movie posters under his theater stairs, in release-date order. Pick your top 3 movies from 1980 to 1989 and they go up on the wall, bumping one of his picks from the same era.</p>
 </header>
 
 <style>
@@ -35,12 +35,12 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 .t img{width:100%;height:100%;object-fit:cover;display:block}
 .t .nm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;font:600 13px/1.15 Inter,sans-serif;color:#efe6d8}
 .t .by{position:absolute;left:0;right:0;bottom:0;background:var(--hot);color:#fff;font:600 13px/1.25 Inter,sans-serif;text-align:center;padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.t.friend{outline:2px solid var(--hot);outline-offset:1px}
+.t{cursor:pointer}.t .by{display:none}
 .t.mine{outline:3px solid var(--gold);outline-offset:2px;transform:scale(1.06);z-index:4}
 #base{height:22px;background:#3a2618;border-top:2px solid var(--wood)}
 #door{position:absolute;right:-14px;top:0;bottom:-22px;width:14px;background:var(--wood)}
 .cap{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;padding:6px 0 0}
-#status{color:var(--mute);font-size:15px;text-align:center;padding:10px 16px 0}
+#status{color:var(--mute);font-size:15px;text-align:center;padding:10px 16px 0;min-height:2.6em}
 </style>
 <div id="wrap">
   <div id="stage">
@@ -51,7 +51,7 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
       <div id="door"></div>
     </div>
     <div id="base"></div>
-    <div class="cap"><span>1980</span><span>Release order runs left to right, then up each column</span><span>1991</span></div>
+    <div class="cap"><span>1980</span><span>Release order runs left to right, then up each column. Tap a poster for details.</span><span>1991</span></div>
   </div>
 </div>
 <p id="status">Loading the wall…</p>
@@ -65,6 +65,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
 .res{position:absolute;left:0;right:0;top:100%;z-index:10;background:#1b1611;border:1px solid var(--line);border-radius:9px;margin-top:4px;max-height:320px;overflow:auto;display:none}
 .res button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);padding:8px 10px;font:15px Inter,sans-serif;cursor:pointer;min-height:44px}
 .res button:hover{background:#2a2119}
+.res button:disabled{opacity:.4;cursor:default;background:none}
 .res img,.chosen img{width:32px;height:48px;object-fit:cover;border-radius:2px;background:#333;flex:none}
 .chosen{display:none;align-items:center;gap:10px;margin-top:8px;color:var(--mute)}
 .chosen button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--mute);border-radius:7px;min-height:36px;padding:0 10px;cursor:pointer}
@@ -148,7 +149,7 @@ function draw(rows) {
 const picks = [null, null, null];
 $("slots").innerHTML = [0,1,2].map(n => `
   <div class="slot"><label for="q${n}">Pick ${n + 1}${n ? " (optional)" : ""}</label>
-  <input type="text" id="q${n}" placeholder="Search a movie title">
+  <input type="text" id="q${n}" placeholder="Search an 80s movie title">
   <div class="res" id="r${n}"></div>
   <div class="chosen" id="c${n}"></div></div>`).join("");
 
@@ -164,7 +165,7 @@ $("slots").innerHTML = [0,1,2].map(n => `
       const { data, error } = await sb.functions.invoke("tmdb", { body: { action: "search", q: term } });
       if (mine !== seq) return;
       if (error || !Array.isArray(data) || !data.length) { res.innerHTML = `<button type="button" disabled>No matches</button>`; res.style.display = "block"; return; }
-      res.innerHTML = data.map((m, k) => `<button type="button" data-k="${k}">${m.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${esc(m.poster_path)}" alt="">` : `<img alt="">`}<span>${esc(m.title)} <span style="color:var(--mute)">${esc((m.release_date || "").slice(0,4))}</span></span></button>`).join("");
+      res.innerHTML = data.map((m, k) => `<button type="button" data-k="${k}"${(m.release_date || "").slice(0,4) < "1980" || (m.release_date || "").slice(0,4) > "1989" ? " disabled" : ""}>${m.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${esc(m.poster_path)}" alt="">` : `<img alt="">`}<span>${esc(m.title)} <span style="color:var(--mute)">${esc((m.release_date || "").slice(0,4))}${(m.release_date || "").slice(0,4) < "1980" || (m.release_date || "").slice(0,4) > "1989" ? " · not 80s" : ""}</span></span></button>`).join("");
       res.style.display = "block";
       res.onclick = e => {
         const b = e.target.closest("button[data-k]"); if (!b) return;
@@ -178,6 +179,7 @@ $("slots").innerHTML = [0,1,2].map(n => `
     }, 300);
   });
 });
+$("tiles").addEventListener("click", e => { const t = e.target.closest(".t"); if (t) $("status").textContent = t.title; });
 document.addEventListener("click", e => { if (!e.target.closest(".slot")) document.querySelectorAll(".res").forEach(r => r.style.display = "none"); });
 
 $("pick").addEventListener("submit", async e => {
