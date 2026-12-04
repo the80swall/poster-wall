@@ -102,6 +102,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
 .res img,.chosen img{width:32px;height:48px;object-fit:cover;border-radius:2px;background:#333;flex:none}
 .chosen{display:none;align-items:center;gap:10px;margin-top:8px;color:var(--mute)}
 .chosen button{margin-left:auto;background:none;border:1px solid var(--line);color:var(--mute);border-radius:7px;min-height:36px;padding:0 10px;cursor:pointer}
+.hint{color:var(--gold);font-size:15px;margin:16px 0 0}
+.onw{color:var(--gold);font-size:13px;margin-left:4px}
 #go{margin-top:22px;min-height:50px;padding:0 26px;border:0;border-radius:10px;background:var(--hot);color:#fff;font:400 18px Bungee,Impact,sans-serif;cursor:pointer}
 #go:disabled{opacity:.5;cursor:default}
 #msg{margin-top:14px;min-height:1.5em}
@@ -116,6 +118,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
   <form id="pick" autocomplete="off">
     <label for="who">Your name</label>
     <input type="text" id="who" maxlength="30" placeholder="First name and last initial">
+    <p class="hint">Already on the wall? Pick it anyway. Every pick counts, and it helps your favorites stay up.</p>
     <div id="slots"></div>
     <button id="go" type="submit">Put them on the wall</button>
     <div id="msg" role="status"></div>
@@ -167,7 +170,8 @@ const $ = id => document.getElementById(id);
 let me = null; try { me = localStorage.getItem("wall-me"); } catch (e) {}
 if (location.hash === "#nate") { me = "Nate"; try { localStorage.setItem("wall-me", "Nate"); } catch (e) {} history.replaceState(null, "", location.pathname); }
 
-let PICKS = [];
+let PICKS = [], ALL = [], MAIN = new Set();
+const onWall = id => { const r = ALL.find(x => x.tmdb_id === id); if (!r) return ""; return ' <span class="onw">' + (MAIN.has(r.id) ? "On the wall" : "On deck") + (r.votes > 1 ? " \u00b7 " + r.votes + " picks" : "") + "</span>"; };
 async function load() {
   const { data, error } = await sb.from("wall_posters").select("*").order("release_date").order("id");
   if (error) { $("status").textContent = "Couldn't load the wall. Try refreshing."; return; }
@@ -184,6 +188,7 @@ function draw(all) {
   const mainIds = new Set(ranked.slice(0, 33).map(r => r.id));
   const rows = all.filter(r => mainIds.has(r.id));
   const over = ranked.slice(33);
+  ALL = all; MAIN = mainIds;
   let i = 0, h = "";
   for (let c = 9; c >= 0; c--) {
     for (let r = 0; r < SIZES[c]; r++) {
@@ -233,7 +238,7 @@ $("slots").innerHTML = [0,1,2].map(n => `
       const { data, error } = await sb.functions.invoke("tmdb", { body: { action: "search", q: term } });
       if (mine !== seq) return;
       if (error || !Array.isArray(data) || !data.length) { res.innerHTML = `<button type="button" disabled>No matches</button>`; res.style.display = "block"; return; }
-      res.innerHTML = data.map((m, k) => `<button type="button" data-k="${k}"${(m.release_date || "").slice(0,4) < "1980" || (m.release_date || "").slice(0,4) > "1989" ? " disabled" : ""}>${m.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${esc(m.poster_path)}" alt="">` : `<img alt="">`}<span>${esc(m.title)} <span style="color:var(--mute)">${esc((m.release_date || "").slice(0,4))}${(m.release_date || "").slice(0,4) < "1980" || (m.release_date || "").slice(0,4) > "1989" ? " · not 80s" : ""}</span></span></button>`).join("");
+      res.innerHTML = data.map((m, k) => `<button type="button" data-k="${k}"${(m.release_date || "").slice(0,4) < "1980" || (m.release_date || "").slice(0,4) > "1989" ? " disabled" : ""}>${m.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${esc(m.poster_path)}" alt="">` : `<img alt="">`}<span>${esc(m.title)} <span style="color:var(--mute)">${esc((m.release_date || "").slice(0,4))}${(m.release_date || "").slice(0,4) < "1980" || (m.release_date || "").slice(0,4) > "1989" ? " · not 80s" : ""}${onWall(m.tmdb_id)}</span></span></button>`).join("");
       res.style.display = "block";
       res.onclick = e => {
         const b = e.target.closest("button[data-k]"); if (!b) return;
