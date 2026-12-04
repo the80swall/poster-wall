@@ -144,6 +144,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
 let me = null; try { me = localStorage.getItem("wall-me"); } catch (e) {}
+if (location.hash === "#nate") { me = "Nate"; try { localStorage.setItem("wall-me", "Nate"); } catch (e) {} history.replaceState(null, "", location.pathname); }
 
 async function load() {
   const { data, error } = await sb.from("wall_posters").select("*").order("release_date").order("id");
