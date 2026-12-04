@@ -75,6 +75,21 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 <p id="status">Loading the wall…</p>
 
 <style>
+#over{max-width:1240px;margin:0 auto;padding:clamp(22px,4vw,40px) max(4vw,16px) 0}
+#over p{color:var(--mute);margin:0 0 14px;max-width:60ch}
+#overGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px;max-width:900px}
+.ot{position:relative;aspect-ratio:2/3;border-radius:2px;overflow:hidden;background:#2a241e;box-shadow:0 3px 7px rgba(0,0,0,.55);cursor:pointer}
+.ot img{width:100%;height:100%;object-fit:cover;display:block}
+.ot .nm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;font:600 13px/1.15 Inter,sans-serif;color:#efe6d8}
+.ot .vt{position:absolute;top:4px;right:4px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--gold);color:#2a1a08;font:600 13px/22px Inter,sans-serif;text-align:center}
+</style>
+<section id="over" style="display:none">
+  <h2>On deck</h2>
+  <p>The wall is full, so these are waiting in the wings. When someone else picks one of these, it moves up to the wall.</p>
+  <div id="overGrid"></div>
+</section>
+
+<style>
 #pick{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,30px);max-width:640px}
 label{display:block;font-weight:600;margin:16px 0 6px}
 input[type=text]{width:100%;min-height:46px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:#120e0a;color:var(--ink);font:16px Inter,sans-serif}
@@ -91,9 +106,13 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
 #go:disabled{opacity:.5;cursor:default}
 #msg{margin-top:14px;min-height:1.5em}
 #msg.err{color:#ff8a8a}#msg.ok{color:#9fe0a8}
+.donecard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,26px);max-width:640px}
+.donecard p{margin:0 0 6px;color:#9fe0a8;font-size:17px}
+.linkbtn{background:none;border:0;color:var(--gold);text-decoration:underline;font:15px Inter,sans-serif;cursor:pointer;padding:0;min-height:44px}
 </style>
 <section class="band">
   <h2>Add your top 3</h2>
+  <div id="done" style="display:none" class="donecard"><p id="doneTxt"></p><button type="button" id="again" class="linkbtn">Add picks for someone else</button></div>
   <form id="pick" autocomplete="off">
     <label for="who">Your name</label>
     <input type="text" id="who" maxlength="30" placeholder="First name and last initial">
@@ -135,7 +154,11 @@ async function load() {
   draw(data);
 }
 
-function draw(rows) {
+function draw(all) {
+  const ranked = [...all].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.votes - a.votes || a.id - b.id);
+  const mainIds = new Set(ranked.slice(0, 33).map(r => r.id));
+  const rows = all.filter(r => mainIds.has(r.id));
+  const over = ranked.slice(33);
   let i = 0, h = "";
   for (let c = 9; c >= 0; c--) {
     for (let r = 0; r < SIZES[c]; r++) {
@@ -152,15 +175,17 @@ function draw(rows) {
     }
   }
   $("tiles").innerHTML = h;
-  const friends = rows.filter(r => r.friend_name);
+  $("over").style.display = over.length ? "" : "none";
+  $("overGrid").innerHTML = over.map(p => { const yr = String(p.release_date).slice(0, 4); return `<div class="ot" title="${esc(p.title)} (${yr}) · picked by ${esc(p.friend_name)}${p.votes > 1 ? `, ${p.votes} picks` : ""}">` + (p.poster_path ? `<img src="${IMG}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr})" loading="lazy">` : `<span class="nm">${esc(p.title)}<br>${yr}</span>`) + (p.votes > 1 ? `<span class="vt">${p.votes}</span>` : "") + `</div>`; }).join("");
+  const friends = all.filter(r => r.friend_name);
   const open = 33 - rows.length;
-  $("status").textContent = `${rows.length} of 33 spots filled. Tap a poster for details.`;
+  $("status").textContent = over.length ? `The wall is full, with ${over.length} more on deck. Tap a poster for details.` : `${rows.length} of 33 spots filled. Tap a poster for details.`;
   const by = {};
   friends.forEach(f => (by[f.friend_name] ||= []).push(f));
   $("friends").innerHTML = Object.keys(by).length ? Object.entries(by).map(([n, ps]) =>
     `<div><b>${esc(n)}</b><br>${ps.map(p => `${esc(p.title)} (${String(p.release_date).slice(0,4)})${p.votes > 1 ? ` · ${p.votes} picks` : ""}`).join("<br>")}</div>`).join("")
     : "<p>No friend picks yet. Be the first.</p>";
-  if (open < 1 && !$("msg").textContent) { $("msg").className = ""; $("msg").textContent = "All 33 spots are filled. Picks of movies already on the wall still count as votes."; }
+  if (open < 1 && !$("msg").textContent) { $("msg").className = ""; $("msg").textContent = "The wall is full. New picks go On Deck, and a movie picked twice moves up to the wall."; }
 }
 
 const picks = [null, null, null];
@@ -197,6 +222,9 @@ $("slots").innerHTML = [0,1,2].map(n => `
   });
 });
 $("tiles").addEventListener("click", e => { const t = e.target.closest(".t"); if (t && t.title) $("status").textContent = t.title; });
+$("overGrid").addEventListener("click", e => { const t = e.target.closest(".ot"); if (t) $("status").textContent = t.title; });
+function showDone(text) { $("pick").style.display = "none"; $("done").style.display = ""; $("doneTxt").textContent = text || `Thanks, ${me}! Your picks are in.`; }
+$("again").addEventListener("click", () => { $("done").style.display = "none"; $("pick").style.display = ""; $("msg").textContent = ""; $("who").value = ""; $("who").focus(); });
 document.addEventListener("click", e => { if (!e.target.closest(".slot")) document.querySelectorAll(".res").forEach(r => r.style.display = "none"); });
 
 $("pick").addEventListener("submit", async e => {
@@ -212,13 +240,15 @@ $("pick").addEventListener("submit", async e => {
   if (error) { msg.className = "err"; msg.textContent = error.message; return; }
   me = name; try { localStorage.setItem("wall-me", name); } catch (e) {}
   msg.className = "ok";
-  msg.textContent = "You're on the wall! " + data.map(d => d.status === "vote" ? `${d.title} was already up, so you added a vote (${d.votes} picks).` : `${d.title} is on the wall.`).join(" ");
+  msg.textContent = "You're on the wall! " + data.map(d => d.status === "vote" ? `${d.title} was already up, so you added a vote (${d.votes} picks).` : `${d.title} is in.`).join(" ");
   picks.fill(null); document.querySelectorAll(".chosen").forEach(c => c.style.display = "none"); document.querySelectorAll(".slot input").forEach(i => i.style.display = "");
   await load();
+  showDone(msg.textContent);
   $("wrap").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 load().then(() => { const w = $("wrap"); w.scrollLeft = 0; });
+if (me) showDone();
 }
 </script>
 </body>
