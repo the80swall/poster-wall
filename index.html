@@ -167,9 +167,12 @@ const $ = id => document.getElementById(id);
 let me = null; try { me = localStorage.getItem("wall-me"); } catch (e) {}
 if (location.hash === "#nate") { me = "Nate"; try { localStorage.setItem("wall-me", "Nate"); } catch (e) {} history.replaceState(null, "", location.pathname); }
 
+let PICKS = [];
 async function load() {
   const { data, error } = await sb.from("wall_posters").select("*").order("release_date").order("id");
   if (error) { $("status").textContent = "Couldn't load the wall. Try refreshing."; return; }
+  const pk = await sb.from("wall_picks").select("name,tmdb_id,title").order("id");
+  PICKS = pk.data || [];
   if (data.some(r => !r.poster_path)) {
     sb.functions.invoke("tmdb", { body: { action: "resolve" } }).then(r => { if (r.data && r.data.fixed) load(); });
   }
@@ -203,7 +206,8 @@ function draw(all) {
   const open = 33 - rows.length;
   $("status").textContent = `${all.length} movies picked by ${new Set(all.map(r => r.friend_name)).size} people so far. Tap a poster for details.`;
   const by = {};
-  friends.forEach(f => (by[f.friend_name] ||= []).push(f));
+  const byId = new Map(all.map(r => [r.tmdb_id, r]));
+  if (PICKS.length) PICKS.forEach(k => { const p = byId.get(k.tmdb_id); if (p) (by[k.name] ||= []).push(p); }); else friends.forEach(f => (by[f.friend_name] ||= []).push(f));
   $("friends").innerHTML = Object.keys(by).length ? Object.entries(by).map(([n, ps]) =>
     `<div><b>${esc(n)}</b><br>${ps.map(p => `${esc(p.title)} (${String(p.release_date).slice(0,4)})${p.votes > 1 ? ` · ${p.votes} picks` : ""}`).join("<br>")}</div>`).join("")
     : "<p>No friend picks yet. Be the first.</p>";
@@ -252,6 +256,7 @@ const runtime = m => m ? Math.floor(m / 60) + "h " + (m % 60) + "m" : "";
 function closeCard() { $("sheet").hidden = true; document.body.style.overflow = ""; }
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet" || e.target.closest(".sx")) closeCard(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeCard(); });
+const pickers = (id, fb) => { const n = [...new Set(PICKS.filter(k => k.tmdb_id === id).map(k => k.name))]; return n.length ? n.join(", ") : fb; };
 async function openCard(t) {
   const id = t.dataset.id, by = t.dataset.by, v = +t.dataset.v || 1;
   $("sheet").hidden = false; document.body.style.overflow = "hidden";
@@ -270,7 +275,7 @@ async function openCard(t) {
     "<h3>" + esc(d.title) + ' <span class="mute">' + esc((d.release_date || "").slice(0, 4)) + "</span></h3>" +
     (d.tagline ? '<p class="tag">' + esc(d.tagline) + "</p>" : "") +
     "<dl>" + row("Directed by", esc((d.directors || []).join(", "))) + row("Starring", esc((d.cast || []).join(", "))) + row("Released", esc(fmtDate(d.release_date))) + row("Runtime", runtime(d.runtime)) + row("Genre", esc((d.genres || []).join(", "))) + row("Rating", rating) + row("Box office", box2) + "</dl>" +
-    '<p class="pb">Picked by ' + esc(by) + (v > 1 ? " · " + v + " picks" : "") + "</p>" +
+    '<p class="pb">Picked by ' + esc(pickers(+id, by)) + "</p>" +
     (d.imdb_id ? '<a class="imdb" href="https://www.imdb.com/title/' + esc(d.imdb_id) + '/" target="_blank" rel="noopener">Open on IMDb</a>' : "") +
     "</div></div>";
 }
