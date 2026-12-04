@@ -22,7 +22,7 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 
 <header class="band" style="padding-bottom:12px">
   <h1>The 80s poster wall</h1>
-  <p class="lede">Help Nate build an 80s movie poster wall for under his theater stairs. There are 33 spots, filled in release-date order. Add your top 3 from 1980 to 1989. If your movie is already up, your pick counts as a vote.</p>
+  <p class="lede">Help Nate build an 80s movie poster wall for under his theater stairs. Add your top 3 from 1980 to 1989. Every pick shows up here, and the most-picked movies earn a spot on the wall.</p>
 </header>
 
 <style>
@@ -85,7 +85,7 @@ h2{font:400 clamp(22px,3vw,30px)/1.1 Bungee,Impact,sans-serif;margin:0 0 14px;co
 </style>
 <section id="over" style="display:none">
   <h2>On deck</h2>
-  <p>The wall is full, so these are waiting in the wings. When someone else picks one of these, it moves up to the wall.</p>
+  <p>Picks beyond the wall's 33 spots wait here. When someone else picks one of these too, it moves up to the wall.</p>
   <div id="overGrid"></div>
 </section>
 
@@ -180,13 +180,13 @@ function draw(all) {
   $("overGrid").innerHTML = over.map(p => { const yr = String(p.release_date).slice(0, 4); return `<div class="ot" title="${esc(p.title)} (${yr}) · picked by ${esc(p.friend_name)}${p.votes > 1 ? `, ${p.votes} picks` : ""}">` + (p.poster_path ? `<img src="${IMG}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr})" loading="lazy">` : `<span class="nm">${esc(p.title)}<br>${yr}</span>`) + (p.votes > 1 ? `<span class="vt">${p.votes}</span>` : "") + `</div>`; }).join("");
   const friends = all.filter(r => r.friend_name);
   const open = 33 - rows.length;
-  $("status").textContent = over.length ? `The wall is full, with ${over.length} more on deck. Tap a poster for details.` : `${rows.length} of 33 spots filled. Tap a poster for details.`;
+  $("status").textContent = `${all.length} movies picked by ${new Set(all.map(r => r.friend_name)).size} people so far. Tap a poster for details.`;
   const by = {};
   friends.forEach(f => (by[f.friend_name] ||= []).push(f));
   $("friends").innerHTML = Object.keys(by).length ? Object.entries(by).map(([n, ps]) =>
     `<div><b>${esc(n)}</b><br>${ps.map(p => `${esc(p.title)} (${String(p.release_date).slice(0,4)})${p.votes > 1 ? ` · ${p.votes} picks` : ""}`).join("<br>")}</div>`).join("")
     : "<p>No friend picks yet. Be the first.</p>";
-  if (open < 1 && !$("msg").textContent) { $("msg").className = ""; $("msg").textContent = "The wall is full. New picks go On Deck, and a movie picked twice moves up to the wall."; }
+  
 }
 
 const picks = [null, null, null];
